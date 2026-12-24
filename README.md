@@ -1,4 +1,4 @@
-# Perch
+# Perch: macOS screenshots
 
 Screenshots collect in a drawer at the edge of the screen, ready to drag, paste or annotate. macOS 26+, no dependencies.
 
