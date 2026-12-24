@@ -29,6 +29,7 @@ final class PanelController {
     private var screenID: CGDirectDisplayID? = NSScreen.screens.first?.displayID
     private var glide: Timer?
     var mouse: () -> NSPoint = { NSEvent.mouseLocation }
+    var buttons: () -> Int = { NSEvent.pressedMouseButtons }
 
     init(store: Store, actions base: Actions) {
         self.store = store
@@ -143,7 +144,7 @@ final class PanelController {
 
     /// Clicks only land on the visible pieces; the empty part of the panel is transparent to them.
     func updateHitTesting() {
-        guard NSEvent.pressedMouseButtons == 0 else { return }
+        guard buttons() == 0 else { return }
         let inside = hits(mouse())
         if panel.ignoresMouseEvents == inside { panel.ignoresMouseEvents = !inside }
         if store.pointerInside != inside { store.pointerInside = inside }

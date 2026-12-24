@@ -160,7 +160,7 @@ enum SelfTest {
             await wait(1)
             app.start(store: Store(defaults: UserDefaults(suiteName: suite)!), folder: mac)
             var mouse = NSPoint(x: -9999, y: -9999)      // stands in for the real pointer
-            app.controller.mouse = { mouse }
+            app.controller.mouse = { mouse }; app.controller.buttons = { 0 }
             await wait(1)
             check("existing files are listed without a peek", store.shots.count == 1 && !store.out)
             check("panel visible", panel.isVisible && !panel.canBecomeKey)
@@ -176,10 +176,17 @@ enum SelfTest {
 
             var cal = Calendar(identifier: .gregorian); cal.timeZone = TimeZone(identifier: "America/Los_Angeles")!; cal.locale = Locale(identifier: "en_US")
             let now = cal.date(from: DateComponents(year: 2026, month: 12, day: 23, hour: 21))!
-            let ages: [Double] = [0.1, 0.9, 2, 6, 12, 18, 23, 29, 36, 43, 60, 24 * 12, 24 * 60, 24 * 400]
-            let titles = ages.map { ShotGroup.title(now.addingTimeInterval(-$0 * 3600), now, cal) }
-            check("time groups", titles == ["Just Now", "Last Hour", "This Evening", "This Afternoon", "This Morning", "Early Today",
-                "Yesterday Evening", "Yesterday Afternoon", "Yesterday Morning", "Early Yesterday", "Monday", "Fri, Dec 11", "October", "November 2025"], titles)
+            // Minutes before 9 PM.
+            func groups(_ ago: [Double]) -> [String] {
+                ShotGroup.make(ago.map { Shot(url: URL(fileURLWithPath: "/\($0)"), date: now.addingTimeInterval(-$0 * 60), size: .zero) }, now: now, calendar: cal)
+                    .map { "\($0.title) ×\($0.shots.count)".replacingOccurrences(of: "[\\u2009\\u202F]", with: " ", options: .regularExpression) }
+            }
+            let day = 1440.0
+            let named = groups([2, 9, 40, 50, 62, 180, 1300, day, day + 10, 3 * day, 3 * day + 5, 12 * day, 60 * day, 400 * day])
+            check("shots taken together are grouped", named == ["Just Now ×2", "7:58 – 8:20 PM ×3", "6:00 PM ×1", "Yesterday, 11:20 PM ×1", "Yesterday, 8:50 – 9:00 PM ×2",
+                "Sunday ×2", "Fri, Dec 11 ×1", "October ×1", "November 2025 ×1"], named)
+            let steady = groups(stride(from: 100, through: 220, by: 10).map { Double($0) })
+            check("a steady run splits by the hour", steady == ["6:30 – 7:20 PM ×6", "5:20 – 6:20 PM ×7"], steady)
 
             let t = Date()
             image(mac.appendingPathComponent("One.png"), 1600, 900, 0.55)

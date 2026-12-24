@@ -10,42 +10,50 @@ struct Shot: Identifiable, Hashable {
 }
 
 struct ShotGroup: Identifiable {
-    let title: String
-    var shots: [Shot]
-    var id: String { title }
+    var title: String
+    var shots: [Shot]                       // newest first
+    var id: String { shots.last?.id ?? title }   // the oldest shot, so a group keeps its identity as it grows
 
-    /// Finer for recent shots, coarser with age. Expects `shots` newest first.
-    static func make(_ shots: [Shot], now: Date = Date(), calendar: Calendar = .current) -> [ShotGroup] {
+    /// Shots this close together are taken to be about the same thing.
+    static let gap: TimeInterval = 15 * 60
+    static let longest: TimeInterval = 60 * 60
+
+    /// Today and yesterday split into bursts of activity; older shots by day, then by month. Expects newest first.
+    static func make(_ shots: [Shot], now: Date = Date(), calendar cal: Calendar = .current) -> [ShotGroup] {
+        let style = Date.FormatStyle(locale: cal.locale ?? .current, calendar: cal, timeZone: cal.timeZone)
+        func age(_ d: Date) -> Int { max(0, cal.dateComponents([.day], from: cal.startOfDay(for: d), to: cal.startOfDay(for: now)).day ?? 0) }
+
+        // Oldest to newest, so taking another shot never reshuffles the groups before it.
         var out: [ShotGroup] = []
-        for s in shots {
-            let t = title(s.date, now, calendar)
-            if out.last?.title == t { out[out.count - 1].shots.append(s) } else { out.append(ShotGroup(title: t, shots: [s])) }
+        for s in shots.reversed() {
+            let days = age(s.date)
+            if days > 1 {
+                let title = older(s.date, days, now, cal, style)
+                if out.last?.title == title { out[out.count - 1].shots.insert(s, at: 0) } else { out.append(ShotGroup(title: title, shots: [s])) }
+            } else if let g = out.last, let first = g.shots.last?.date, let last = g.shots.first?.date, age(last) == days,
+                      s.date.timeIntervalSince(last) <= gap, s.date.timeIntervalSince(first) <= longest {
+                out[out.count - 1].shots.insert(s, at: 0)
+            } else { out.append(ShotGroup(title: "", shots: [s])) }
         }
-        return out
+        for i in out.indices where out[i].title.isEmpty {
+            let from = out[i].shots.last!.date, to = out[i].shots.first!.date
+            out[i].title = span(from, to, cal, style)
+            if age(to) == 1 { out[i].title = "Yesterday, " + out[i].title }
+            else if i == out.count - 1, now.timeIntervalSince(to) < 600 { out[i].title = "Just Now" }
+        }
+        return out.reversed()
     }
 
-    /// Minutes, then parts of a day, then days, then months.
-    static func title(_ d: Date, _ now: Date, _ cal: Calendar) -> String {
-        let age = now.timeIntervalSince(d)
-        if age < 600 { return "Just Now" }
-        if age < 3600 { return "Last Hour" }
-        let days = cal.dateComponents([.day], from: cal.startOfDay(for: d), to: cal.startOfDay(for: now)).day ?? 0
-        let part = switch cal.component(.hour, from: d) {
-        case ..<5: "Early"
-        case ..<12: "Morning"
-        case ..<17: "Afternoon"
-        default: "Evening"
-        }
-        let style = Date.FormatStyle(locale: cal.locale ?? .current, calendar: cal, timeZone: cal.timeZone)
-        switch days {
-        case ...0: return part == "Early" ? "Early Today" : "This \(part)"
-        case 1: return part == "Early" ? "Early Yesterday" : "Yesterday \(part)"
-        case 2...6: return d.formatted(style.weekday(.wide))
-        case 7...29: return d.formatted(style.weekday(.abbreviated).month(.abbreviated).day())
-        default:
-            let month = style.month(.wide)
-            return d.formatted(cal.isDate(d, equalTo: now, toGranularity: .year) ? month : month.year())
-        }
+    private static func span(_ a: Date, _ b: Date, _ cal: Calendar, _ style: Date.FormatStyle) -> String {
+        if cal.isDate(a, equalTo: b, toGranularity: .minute) { return b.formatted(style.hour().minute()) }
+        return (a..<b).formatted(Date.IntervalFormatStyle(locale: style.locale, calendar: cal, timeZone: cal.timeZone).hour().minute())
+    }
+
+    private static func older(_ d: Date, _ days: Int, _ now: Date, _ cal: Calendar, _ style: Date.FormatStyle) -> String {
+        if days < 7 { return d.formatted(style.weekday(.wide)) }
+        if days < 30 { return d.formatted(style.weekday(.abbreviated).month(.abbreviated).day()) }
+        let month = style.month(.wide)
+        return d.formatted(cal.isDate(d, equalTo: now, toGranularity: .year) ? month : month.year())
     }
 }
 
