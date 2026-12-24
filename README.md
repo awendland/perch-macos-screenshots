@@ -13,3 +13,7 @@ Screenshots collect in a drawer at the edge of the screen, ready to drag, paste 
 `./install.sh` builds and installs. `./selftest.sh` drives the UI against throwaway folders.
 
 Builds are signed with a self-signed certificate that `sign.sh` creates on first use, so macOS keeps Perch's permissions across rebuilds. It lives in its own keychain in `~/Library/Application Support/Perch Signing`; delete that folder and the next build gets a new identity (and asks for permissions again). Set `PERCH_SIGN_IDENTITY` to use your own certificate instead.
+
+## License
+
+Public domain, under the [Unlicense](LICENSE). Use it however you like.
