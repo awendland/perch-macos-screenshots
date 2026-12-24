@@ -85,6 +85,7 @@ enum SelfTest {
         func annotate() async {
             let one = store.shots.first { $0.url.lastPathComponent == "One.png" }!
             let original = try! Data(contentsOf: one.url)
+            EditorWindow.quiet = true
             guard let w = EditorWindow.open(one, onSaved: { [store] in store.rescan() }) else { return check("editor opens", false) }
             await wait(0.8)
             let e = w.editor
@@ -99,13 +100,22 @@ enum SelfTest {
                 w.window.sendEvent(ev(.leftMouseUp, pts.last!, mods))
             }
             func pt(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: x, y: y) }
+            /// Runs the menu command for a shortcut on this window; the menu itself only reaches an active app's key window.
+            func command(_ k: String) {
+                let items = NSApp.mainMenu!.items.flatMap { $0.submenu?.items ?? [] }
+                guard let action = items.first(where: { $0.keyEquivalent == k })?.action else { return check("menu has ⌘\(k)", false) }
+                var r: NSResponder? = w.window.firstResponder
+                while let x = r, !x.responds(to: action) { r = x.nextResponder }
+                NSApp.sendAction(action, to: r ?? w.window.delegate, from: nil)
+            }
             func key(_ s: String, _ mods: NSEvent.ModifierFlags = []) {
                 let k = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: mods, timestamp: 0, windowNumber: w.window.windowNumber, context: nil, characters: s, charactersIgnoringModifiers: s, isARepeat: false, keyCode: ["z": 6, "s": 1, "r": 15][s.lowercased()] ?? 0)!
-                if mods.contains(.command) { NSApp.mainMenu?.performKeyEquivalent(with: k) } else { w.window.sendEvent(k) }
+                if mods.contains(.command) { command(s) } else { w.window.sendEvent(k) }
             }
             e.tool = .blur; drag([pt(150, 350), pt(620, 560)])
             e.tool = .arrow; e.setSize(2); drag([pt(1100, 700), pt(900, 600), pt(760, 480)])
             check("arrow follows the drag", e.doc.marks.last.map { $0.tool == .arrow && hypot($0.b.x - 760, $0.b.y - 480) < 2 } == true)
+            guard e.doc.marks.count == 2 else { return check("both marks were drawn", false, e.doc.marks.count) }
             drag([pt(930, 590), pt(980, 590)])
             check("a just-drawn arrow can be moved", e.doc.marks.count == 2 && abs(e.doc.marks[1].b.x - 810) < 2, e.doc.marks[1].b)
             e.tool = .line; e.paint = .green; drag([pt(100, 800), pt(500, 830)], .shift)
@@ -166,9 +176,10 @@ enum SelfTest {
 
             var cal = Calendar(identifier: .gregorian); cal.timeZone = TimeZone(identifier: "America/Los_Angeles")!; cal.locale = Locale(identifier: "en_US")
             let now = cal.date(from: DateComponents(year: 2026, month: 12, day: 23, hour: 21))!
-            let ages: [Double] = [0.2, 0.9, 5, 22, 60, 24 * 12, 24 * 60, 24 * 400]
+            let ages: [Double] = [0.1, 0.9, 2, 6, 12, 18, 23, 29, 36, 43, 60, 24 * 12, 24 * 60, 24 * 400]
             let titles = ages.map { ShotGroup.title(now.addingTimeInterval(-$0 * 3600), now, cal) }
-            check("time groups", titles == ["Last Hour", "Last Hour", "Earlier Today", "Yesterday", "Past Week", "Past Month", "October", "November 2025"], titles)
+            check("time groups", titles == ["Just Now", "Last Hour", "This Evening", "This Afternoon", "This Morning", "Early Today",
+                "Yesterday Evening", "Yesterday Afternoon", "Yesterday Morning", "Early Yesterday", "Monday", "Fri, Dec 11", "October", "November 2025"], titles)
 
             let t = Date()
             image(mac.appendingPathComponent("One.png"), 1600, 900, 0.55)

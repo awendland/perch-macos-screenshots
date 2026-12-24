@@ -20,6 +20,8 @@ final class CanvasView: NSView, NSTextViewDelegate {
 
     override var isFlipped: Bool { true }
     override var acceptsFirstResponder: Bool { true }
+    /// The first stroke counts even if another app was in front.
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
     override var mouseDownCanMoveWindow: Bool { false }
     override func viewDidMoveToWindow() { window?.makeFirstResponder(self) }
     override func setFrameSize(_ s: NSSize) { super.setFrameSize(s); layoutTyping(); needsDisplay = true }

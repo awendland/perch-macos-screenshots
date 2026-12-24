@@ -14,7 +14,7 @@ struct ShotGroup: Identifiable {
     var shots: [Shot]
     var id: String { title }
 
-    /// Coarse buckets, newest first. Expects `shots` newest first.
+    /// Finer for recent shots, coarser with age. Expects `shots` newest first.
     static func make(_ shots: [Shot], now: Date = Date(), calendar: Calendar = .current) -> [ShotGroup] {
         var out: [ShotGroup] = []
         for s in shots {
@@ -24,18 +24,27 @@ struct ShotGroup: Identifiable {
         return out
     }
 
+    /// Minutes, then parts of a day, then days, then months.
     static func title(_ d: Date, _ now: Date, _ cal: Calendar) -> String {
-        if now.timeIntervalSince(d) < 3600 { return "Last Hour" }
+        let age = now.timeIntervalSince(d)
+        if age < 600 { return "Just Now" }
+        if age < 3600 { return "Last Hour" }
         let days = cal.dateComponents([.day], from: cal.startOfDay(for: d), to: cal.startOfDay(for: now)).day ?? 0
+        let part = switch cal.component(.hour, from: d) {
+        case ..<5: "Early"
+        case ..<12: "Morning"
+        case ..<17: "Afternoon"
+        default: "Evening"
+        }
+        let style = Date.FormatStyle(locale: cal.locale ?? .current, calendar: cal, timeZone: cal.timeZone)
         switch days {
-        case ...0: return "Earlier Today"
-        case 1: return "Yesterday"
-        case 2...6: return "Past Week"
-        case 7...29: return "Past Month"
+        case ...0: return part == "Early" ? "Early Today" : "This \(part)"
+        case 1: return part == "Early" ? "Early Yesterday" : "Yesterday \(part)"
+        case 2...6: return d.formatted(style.weekday(.wide))
+        case 7...29: return d.formatted(style.weekday(.abbreviated).month(.abbreviated).day())
         default:
-            var style = Date.FormatStyle(calendar: cal, timeZone: cal.timeZone).month(.wide)
-            if !cal.isDate(d, equalTo: now, toGranularity: .year) { style = style.year() }
-            return d.formatted(style)
+            let month = style.month(.wide)
+            return d.formatted(cal.isDate(d, equalTo: now, toGranularity: .year) ? month : month.year())
         }
     }
 }

@@ -227,7 +227,20 @@ final class EditorWindow: NSObject, NSWindowDelegate {
         e.close = { [weak self] in self?.window.close() }
     }
 
+    #if DEBUG
+    /// The self-test edits off screen, without taking focus.
+    static var quiet = false
+    #endif
+
     private func show() {
+        #if DEBUG
+        if Self.quiet {
+            window.setFrameOrigin(NSPoint(x: -20000, y: -20000))
+            window.orderFrontRegardless()
+            if let c = editor.canvas { window.makeFirstResponder(c) }
+            return
+        }
+        #endif
         // A Dock icon and ⌘-Tab entry while an editor is open, so the window can't get lost.
         NSApp.setActivationPolicy(.regular)
         NSApp.activate(ignoringOtherApps: true)
