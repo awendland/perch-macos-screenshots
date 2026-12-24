@@ -267,16 +267,10 @@ enum SelfTest {
             store.dismiss([store.shots.first { $0.url.lastPathComponent == "One.png" }!.id]); store.rescan(); await wait(0.6)
             check("removing a shot keeps its file", fm.fileExists(atPath: one.path) && !store.shots.contains { $0.url.lastPathComponent == "One.png" })
 
-            // Shortcuts come back when a menu bar rival quits, which macOS does not announce.
-            let keys = Hotkeys(); keys.rivals = ["com.alexwendland.perch.rival"]; keys.start()
-            check("shortcuts on without a rival", keys.active)
-            let cfg = NSWorkspace.OpenConfiguration(); cfg.activates = false; cfg.addsToRecentItems = false
-            let rival = try? await NSWorkspace.shared.openApplication(at: dir.appendingPathComponent("Rival.app"), configuration: cfg)
-            await wait(1)
-            check("shortcuts yield to a rival", rival != nil && !keys.active)
-            rival?.forceTerminate(); await wait(1)
-            check("shortcuts return when it quits", keys.active)
-            keys.enabled = false
+            var pressed: CaptureKind?
+            app.hotkeys.onPress = { pressed = $0 }
+            press(hotkey: 4); check("⌘⇧4 captures an area", pressed == .area)
+            press(hotkey: 3); check("⌘⇧3 captures the screen", pressed == .screen)
             UserDefaults().removePersistentDomain(forName: suite)
             print(Self.failures == 0 ? "ALL PASSED" : "\(Self.failures) FAILED")
         }

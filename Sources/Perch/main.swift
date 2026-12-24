@@ -79,11 +79,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func fill(_ m: NSMenu) {
         m.autoenablesItems = false
-        let on = hotkeys.active
-        m.add("Capture Area", key: on ? "4" : "", mods: [.command, .shift]) { [weak self] in self?.capture.take(.area) }
-        m.add("Capture Screen", key: on ? "3" : "", mods: [.command, .shift]) { [weak self] in self?.capture.take(.screen) }
-        let rivals = hotkeys.rivalNames
-        if !rivals.isEmpty { m.add("⌘⇧4 is off until you quit \(rivals.formatted())", enabled: false) }
+        m.add("Capture Area", key: "4", mods: [.command, .shift]) { [weak self] in self?.capture.take(.area) }
+        m.add("Capture Screen", key: "3", mods: [.command, .shift]) { [weak self] in self?.capture.take(.screen) }
         m.addItem(.separator())
         m.add(store.out ? "Put Away" : "Pull Out") { [weak self] in if let s = self?.store { s.out ? s.tuck() : s.pullOut(pin: true) } }
         m.addItem(.separator())

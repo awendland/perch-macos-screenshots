@@ -51,22 +51,13 @@ final class Capture {
     }
 }
 
-/// ⌘⇧4 and ⌘⇧3, handed back while another screenshot app that wants them is running.
+/// ⌘⇧4 and ⌘⇧3, plus Escape while the drawer is open.
 @MainActor
 final class Hotkeys {
     static let log = Logger(subsystem: "com.alexwendland.perch", category: "hotkeys")
-    static let rivals = ["com.awesomemacapps.capso", "com.bettershot.app", "pl.maketheweb.cleanshotx", "cc.ffitch.shottr"]
-    var rivals = Hotkeys.rivals
-    private var watcher: NSKeyValueObservation?
     private var refs: [EventHotKeyRef] = []
     private var handler: EventHandlerRef?
     var onPress: (CaptureKind) -> Void = { _ in }
-    var enabled = true { didSet { refresh() } }
-
-    var rivalNames: [String] {
-        NSWorkspace.shared.runningApplications.filter { !$0.isTerminated && rivals.contains($0.bundleIdentifier ?? "") }.compactMap(\.localizedName)
-    }
-
     private func install() {
         guard handler == nil else { return }
         var spec = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
@@ -107,21 +98,6 @@ final class Hotkeys {
 
     func start() {
         install()
-        // Not the launch/terminate notifications: macOS never sends those for menu bar apps, which these all are.
-        watcher = NSWorkspace.shared.observe(\.runningApplications, options: []) { [weak self] _, _ in
-            DispatchQueue.main.async { MainActor.assumeIsolated { self?.refresh() } }
-        }
-        refresh()
-    }
-
-    var active: Bool { !refs.isEmpty }
-
-    func refresh() {
-        let want = enabled && rivalNames.isEmpty
-        if want == active { return }
-        refs.forEach { UnregisterEventHotKey($0) }
-        refs = []
-        guard want else { Self.log.notice("shortcuts off"); return }
         for (id, key) in [(UInt32(4), kVK_ANSI_4), (3, kVK_ANSI_3)] {
             var ref: EventHotKeyRef?
             RegisterEventHotKey(UInt32(key), UInt32(cmdKey | shiftKey), EventHotKeyID(signature: 0x50524348, id: id), GetApplicationEventTarget(), 0, &ref)
