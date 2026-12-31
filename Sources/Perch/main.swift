@@ -1,6 +1,19 @@
 import SwiftUI
 import ServiceManagement
 import Combine
+#if PERCH_UPDATES
+import Sparkle
+
+extension AppDelegate: SPUUpdaterDelegate {
+    // Perch can stay open for weeks. Relaunch only when there is no work to interrupt.
+    func updater(_ updater: SPUUpdater, willInstallUpdateOnQuit item: SUAppcastItem,
+                 immediateInstallationBlock install: @escaping () -> Void) -> Bool {
+        guard EditorWindow.all.isEmpty, !capture.busy, !store.out else { return false }
+        install()
+        return true
+    }
+}
+#endif
 
 final class MenuAction: NSObject {
     let run: () -> Void
@@ -29,6 +42,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     var controller: PanelController!
     let capture = Capture()
     let hotkeys = Hotkeys()
+    #if PERCH_UPDATES
+    private lazy var updates = SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: self, userDriverDelegate: nil)
+    #endif
     var status: NSStatusItem!
     private var escape: AnyCancellable?
 
@@ -48,6 +64,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         capture.didFinish = { [weak self] in self?.hotkeys.capturing = false; self?.controller.stash(false); self?.store.rescan() }
         hotkeys.onPress = { [weak self] in self?.capture.take($0) }
         hotkeys.start()
+        #if PERCH_UPDATES
+        _ = updates
+        #endif
     }
 
     func start(store: Store, folder: URL) {
@@ -92,6 +111,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         m.add("Open at Login", on: login.status == .enabled) {
             if login.status == .enabled { try? login.unregister() } else { try? login.register() }
         }
+        #if PERCH_UPDATES
+        let updater = updates.updater
+        m.add("Check for Updates…", enabled: updater.canCheckForUpdates) { [weak self] in
+            self?.updates.checkForUpdates(nil)
+        }
+        m.add("Automatically Update", on: updater.automaticallyChecksForUpdates && updater.automaticallyDownloadsUpdates) {
+            let enable = !(updater.automaticallyChecksForUpdates && updater.automaticallyDownloadsUpdates)
+            updater.automaticallyChecksForUpdates = enable
+            updater.automaticallyDownloadsUpdates = enable
+        }
+        #endif
         m.add("Quit Perch", key: "q", mods: .command) { NSApp.terminate(nil) }
     }
 
