@@ -11,6 +11,8 @@ printf '%s' "${SPARKLE_KEY:?}" > "$tmp/sparkle.key"
 unset PERCH_IDENTITY SPARKLE_KEY
 password=$(openssl rand -hex 32)
 security create-keychain -p "$password" "$keychain"
+# Hosted runners don't automatically add a new keychain to the search list.
+if [ "${GITHUB_ACTIONS:-}" = true ]; then security list-keychains -d user -s "$keychain"; fi
 security unlock-keychain -p "$password" "$keychain"
 security import "$tmp/identity.p12" -k "$keychain" -P "${PERCH_PASSWORD:?}" -T /usr/bin/codesign
 unset PERCH_PASSWORD
@@ -22,7 +24,12 @@ build=$((GITHUB_RUN_NUMBER + 2))
 version="1.1.$GITHUB_RUN_NUMBER"
 plutil -replace CFBundleVersion -string "$build" "$plist"
 plutil -replace CFBundleShortVersionString -string "$version" "$plist"
-codesign --force --sign "Perch CI Signing" --keychain "$keychain" "$app"
+# codesign accepts a SHA-1 identity selector. Pin the certificate separately with SHA-256.
+fingerprint=$(security find-certificate -c "Perch CI Signing" -p "$keychain" | openssl x509 -outform DER | shasum -a 256 | cut -d' ' -f1)
+test "$fingerprint" = 48ba8729b8f626296d4b0ffd31c742eef81fa5301a47a4a85e6a0c3ccaa156be
+identity=$(security find-certificate -c "Perch CI Signing" -Z "$keychain" | awk '/SHA-1 hash:/ {print $3}')
+test -n "$identity"
+codesign --force --sign "$identity" --keychain "$keychain" "$app"
 codesign --verify --deep --strict "$app"
 
 out=build/release
