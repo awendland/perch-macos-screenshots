@@ -13,7 +13,7 @@ Screenshots collect in a drawer at the edge of the screen, ready to drag, paste 
 
 ## Install
 
-`./install.sh` builds, installs and launches Perch. [Sparkle](https://sparkle-project.org/) checks [GitHub Releases](https://github.com/awendland/perch-macos-screenshots/releases) daily and installs updates automatically. Change this in the menu bar.
+[Download Perch](https://github.com/awendland/perch-macos-screenshots/releases/latest) or build with `./install.sh`. [Sparkle](https://sparkle-project.org/) checks [GitHub Releases](https://github.com/awendland/perch-macos-screenshots/releases) daily and installs updates automatically. Change this in the menu bar.
 
 Turn off competing shortcuts in System Settings → Keyboard → Keyboard Shortcuts → Screenshots. Use ⌘⇧4 for an area (Space for a window) or ⌘⇧3 for the screen.
 

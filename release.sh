@@ -1,37 +1,39 @@
-#!/bin/sh
-# Build and verify locally. Only --publish makes a GitHub release.
-set -eu
+#!/bin/bash
+# Sign and package a CI build. Publishing runs separately without signing keys.
+set -euo pipefail
 cd "$(dirname "$0")"
-case "${1:-}" in
-    "") ;;
-    --publish) test -z "$(git status --porcelain)" || { echo "Commit changes first"; exit 1; } ;;
-    *) echo "Usage: ./release.sh [--publish]" >&2; exit 2 ;;
-esac
+umask 077
+tmp=$(mktemp -d)
+keychain="$tmp/release.keychain-db"
+trap 'security delete-keychain "$keychain" 2>/dev/null || true; rm -rf "$tmp"' EXIT
+printf '%s' "${PERCH_IDENTITY:?}" | base64 -D > "$tmp/identity.p12"
+printf '%s' "${SPARKLE_KEY:?}" > "$tmp/sparkle.key"
+unset PERCH_IDENTITY SPARKLE_KEY
+password=$(openssl rand -hex 32)
+security create-keychain -p "$password" "$keychain"
+security unlock-keychain -p "$password" "$keychain"
+security import "$tmp/identity.p12" -k "$keychain" -P "${PERCH_PASSWORD:?}" -T /usr/bin/codesign
+unset PERCH_PASSWORD
+security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keychain" >/dev/null
 
-./build.sh
 app=build/Perch.app
 plist="$app/Contents/Info.plist"
-version=$(plutil -extract CFBundleShortVersionString raw "$plist")
-account=$(plutil -extract CFBundleIdentifier raw "$plist")
-tools=.build/sparkle/bin
-repo=awendland/perch-macos-screenshots
-if [ "$("$tools/generate_keys" --account "$account" -p)" != "$(plutil -extract SUPublicEDKey raw "$plist")" ]; then
-    echo "Missing or incorrect Sparkle signing key for $account" >&2
-    exit 1
-fi
+build=$((GITHUB_RUN_NUMBER + 2))
+version="1.1.$GITHUB_RUN_NUMBER"
+plutil -replace CFBundleVersion -string "$build" "$plist"
+plutil -replace CFBundleShortVersionString -string "$version" "$plist"
+codesign --force --sign "Perch CI Signing" --keychain "$keychain" "$app"
+codesign --verify --deep --strict "$app"
+
 out=build/release
 rm -rf "$out"
 mkdir "$out"
 zip="$out/Perch-$version.zip"
 ditto -c -k --keepParent "$app" "$zip"
-"$tools/generate_appcast" --account "$account" \
-    --download-url-prefix "https://github.com/$repo/releases/download/v$version/" "$out"
+tools=.build/sparkle/bin
+"$tools/generate_appcast" --ed-key-file "$tmp/sparkle.key" \
+    --download-url-prefix "https://github.com/awendland/perch-macos-screenshots/releases/download/v$version/" "$out"
 feed="$out/appcast.xml"
-"$tools/sign_update" --account "$account" --verify "$feed"
+"$tools/sign_update" --ed-key-file "$tmp/sparkle.key" --verify "$feed"
 signature=$(xmllint --xpath 'string(//enclosure/@*[local-name()="edSignature"])' "$feed")
-"$tools/sign_update" --account "$account" --verify "$zip" "$signature"
-
-if [ "${1:-}" = --publish ]; then
-    gh release create "v$version" --repo "$repo" --target "$(git rev-parse HEAD)" \
-        --title "Perch $version" --generate-notes --latest "$zip" "$feed"
-fi
+"$tools/sign_update" --ed-key-file "$tmp/sparkle.key" --verify "$zip" "$signature"

@@ -1,0 +1,61 @@
+name: Release
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'Sources/**'
+      - 'Support/**'
+      - 'Package.swift'
+      - 'Sparkle.lock'
+      - 'build.sh'
+      - 'release.sh'
+      - 'sign.sh'
+  workflow_dispatch:
+
+permissions: {}
+concurrency:
+  group: perch-release
+  queue: max
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main' && github.repository == 'awendland/perch-macos-screenshots'
+    environment: release
+    runs-on: macos-26
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+    steps:
+      - name: Fetch the exact public commit without credentials
+        run: |
+          git init -q
+          git fetch --no-tags --depth=1 "https://github.com/$GITHUB_REPOSITORY.git" "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - name: Build the universal app
+        run: |
+          test "$(xcodebuild -version | tail -1)" = "Build version 17F113"
+          ./build.sh
+          lipo build/Perch.app/Contents/MacOS/Perch -verify_arch arm64 x86_64
+      - name: Sign and verify the app, archive and update feed
+        env:
+          PERCH_IDENTITY: ${{ secrets.PERCH_IDENTITY }}
+          PERCH_PASSWORD: ${{ secrets.PERCH_PASSWORD }}
+          SPARKLE_KEY: ${{ secrets.SPARKLE_KEY }}
+        run: ./release.sh
+      - name: Publish the verified release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(plutil -extract CFBundleShortVersionString raw build/Perch.app/Contents/Info.plist)
+          latest=true
+          tags=$(gh release list --repo "$GITHUB_REPOSITORY" --exclude-drafts --exclude-pre-releases --json tagName --jq '.[].tagName')
+          for tag in $tags; do
+            if [[ $tag =~ ^v1\.1\.([0-9]+)$ ]] && (( BASH_REMATCH[1] > GITHUB_RUN_NUMBER )); then
+              latest=false
+            fi
+          done
+          gh release create "v$version" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "Perch $version" --generate-notes --latest="$latest" \
+            "build/release/Perch-$version.zip" build/release/appcast.xml

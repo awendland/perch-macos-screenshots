@@ -1,0 +1,24 @@
+name: Build
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions: {}
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 15
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+    steps:
+      - name: Fetch the exact public commit without credentials
+        run: |
+          git init -q
+          git fetch --no-tags --depth=1 "https://github.com/$GITHUB_REPOSITORY.git" "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - name: Build and verify both architectures
+        run: |
+          test "$(xcodebuild -version | tail -1)" = "Build version 17F113"
+          ./build.sh
+          lipo build/Perch.app/Contents/MacOS/Perch -verify_arch arm64 x86_64

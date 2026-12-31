@@ -14,7 +14,7 @@
 <key>NSDesktopFolderUsageDescription</key><string>Perch keeps your screenshots on screen, so it needs to read the folder they are saved in.</string>
 <key>NSDocumentsFolderUsageDescription</key><string>Perch keeps your screenshots on screen, so it needs to read the folder they are saved in.</string>
 <key>SUFeedURL</key><string>https://github.com/awendland/perch-macos-screenshots/releases/latest/download/appcast.xml</string>
-<key>SUPublicEDKey</key><string>NabvEEVtcL9N0XAtzlIOiOKOnYRT4C7pzSkHpdrT2L8=</string>
+<key>SUPublicEDKey</key><string>8K2SxTghfterQ3o3Wp5crKlhzwQAZ/hafEBo4gnqbes=</string>
 <key>SUEnableAutomaticChecks</key><true/>
 <key>SUAutomaticallyUpdate</key><true/>
 <key>SURequireSignedFeed</key><true/>

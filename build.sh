@@ -1,16 +1,18 @@
 #!/bin/sh
 set -eu
 cd "$(dirname "$0")"
-version=2.11.2
-digest=5bf1bedbee125ed4de7fa2499969976ba5bd8e2a5bd0c2e3a6ad8757178ac528
+read -r version digest < Sparkle.lock
+echo "$version" | grep -Eq '^[0-9]+[.][0-9]+[.][0-9]+$'
+echo "$digest" | grep -Eq '^[0-9a-f]{64}$'
 sdk=.build/sparkle
 mkdir -p "$sdk" build
 archive="$sdk/Sparkle-$version.tar.xz"
 if [ ! -f "$archive" ]; then
-    curl -fLsS --retry 3 "https://github.com/sparkle-project/Sparkle/releases/download/$version/Sparkle-$version.tar.xz" -o "$archive.part"
+    curl --proto "=https" -fLsS --retry 3 "https://github.com/sparkle-project/Sparkle/releases/download/$version/Sparkle-$version.tar.xz" -o "$archive.part"
     mv "$archive.part" "$archive"
 fi
 echo "$digest  $archive" | shasum -a 256 -c -
+rm -rf "$sdk/Sparkle.framework" "$sdk/bin"
 tar xf "$archive" -C "$sdk" Sparkle.framework bin LICENSE
 app=build/Perch.app
 rm -rf "$app"
@@ -25,5 +27,9 @@ ditto "$sdk/Sparkle.framework" "$app/Contents/Frameworks/Sparkle.framework"
 cp "$sdk/LICENSE" "$app/Contents/Resources/Sparkle-LICENSE"
 cp Support/Info.plist "$app/Contents/Info.plist"
 cp Support/Perch.icns "$app/Contents/Resources/Perch.icns"
-./sign.sh "$app"
+if [ "${GITHUB_ACTIONS:-}" = true ]; then
+    codesign --force --sign - "$app"
+else
+    ./sign.sh "$app"
+fi
 codesign --verify --deep --strict "$app"
