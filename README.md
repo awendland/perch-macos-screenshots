@@ -1,6 +1,6 @@
 # Perch: macOS screenshots
 
-Screenshots collect in a drawer at the edge of the screen, ready to drag, paste or annotate. macOS 26+, no dependencies.
+Screenshots collect in a drawer at the edge of the screen, ready to drag, paste or annotate.
 
 <img src="docs/peek.png" width="32%" alt="Screenshot preview"> <img src="docs/drawer.png" width="32%" alt="Screenshot drawer"> <img src="docs/select.png" width="32%" alt="Two selected screenshots">
 
